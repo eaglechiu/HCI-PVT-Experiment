@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>浮標守候 · 釣魚原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f3e8;color:#183e3c;font:16px/1.55 system-ui,"Microsoft JhengHei",sans-serif}main{max-width:900px;margin:auto;padding:24px 20px 60px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font: bold clamp(30px,6vw,56px)/1.2 Georgia,serif;margin:0}small{letter-spacing:.14em}canvas{display:block;width:100%;border-radius:18px;background:#82b9b5}nav{margin:16px 0}.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}button,select{font:inherit;border:1px solid #adc2b9;border-radius:9px;padding:8px 14px;color:inherit;background:#fffdf3}button{cursor:pointer}button.primary{background:#174f49;color:white;border-color:#174f49}output{font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #c3d0c6;padding:7px}td:last-child{text-align:right}#journal{padding-top:12px}[hidden]{display:none!important}
+</style>
+<style>
+.readout{display:flex;gap:12px 32px;align-items:baseline;flex-wrap:wrap;padding:12px 16px;background:#e1eae0;border-radius:12px;margin-top:8px}.readout output{font-size:1.4rem;font-weight:700}#rt{display:inline-block;min-width:7ch}.totals{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.totals b{font-variant-numeric:tabular-nums}
+</style>
+<main><header><div><small>FLOAT WATCH</small><h1>浮標守候</h1></div><output id="clock">準備拋竿</output></header>
+<p>盯住紅白浮標。它<strong>開始下沉</strong>的瞬間，按一下空白鍵揚竿。</p>
+<canvas id="lake" width="900" height="350" aria-label="湖面中央的紅白浮標"></canvas>
+<div class="readout"><span>反應計時　<output id="rt">—</output></span><span aria-live="polite" id="verdict">等待開場</span></div>
+<div class="totals" aria-label="五種結果累計"><span>搶按 <b id="n-early">0</b></span><span>咬鉤後過早 <b id="n-anticipation">0</b></span><span>正常 <b id="n-catch">0</b></span><span>慢反應 <b id="n-slow">0</b></span><span>逾時 <b id="n-timeout">0</b></span></div>
+<nav><div class="controls"><label>時長 <select id="duration"><option value="20">20 秒試玩</option><option value="180">3 分鐘</option><option value="240">4 分鐘</option><option value="300">5 分鐘</option></select></label><button class="primary" id="start">開始釣魚</button><button hidden id="stop">提前結束</button></div><span id="hint">每次揚竿後請放開空白鍵。</span></nav>
+<section id="journal" hidden><h2>釣魚日誌</h2><p id="counts"></p><table><tbody id="metrics"></tbody></table><p><button id="download">下載逐筆資料（CSV）</button></p></section></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), canvas=el('lake'), g=canvas.getContext('2d');
+let phase='idle', rows=[], until=0, due=0, onset=null, waitStart=0, delay=0, resetAt=0, last='', held=false, frame=0;
+const labels={early:'搶按（咬鉤前）',anticipation:'咬鉤後過早',catch:'正常反應',slow:'慢反應',timeout:'逾時未按'};
+const liftMs=195;
+function draw(t){
+ const w=900,h=350;g.clearRect(0,0,w,h);
+ const sky=g.createLinearGradient(0,0,0,150);sky.addColorStop(0,'#d8e9db');sky.addColorStop(1,'#ffe3b7');g.fillStyle=sky;g.fillRect(0,0,w,150);
+ g.fillStyle='#fff2be';g.beginPath();g.arc(703,66,29,0,7);g.fill();
+ for(const [y,color,offset] of [[112,'#9cb5a6',50],[129,'#668f84',150]]){g.fillStyle=color;g.beginPath();g.moveTo(0,150);for(let x=0;x<=900;x+=5)g.lineTo(x,y+13*Math.sin((x+offset)/67)+8*Math.cos(x/46));g.lineTo(900,150);g.fill()}
+ const water=g.createLinearGradient(0,143,0,h);water.addColorStop(0,'#9cc9bc');water.addColorStop(1,'#427a78');g.fillStyle=water;g.fillRect(0,143,w,h-143);
+ g.strokeStyle='#ffffff40';g.lineWidth=1.5;for(let i=0;i<34;i++){const x=(i*137)%900+4*Math.sin(t/1700+i),y=150+(i*31)%193;g.beginPath();g.moveTo(x,y);g.lineTo(x+10+i%24,y);g.stroke()}
+ const y=225;g.strokeStyle='#d2ebe1';g.beginPath();g.ellipse(450,y,24,4,0,0,7);g.stroke();
+ const lifting=phase==='waiting' && last && last!=='timeout' && t-resetAt<liftMs;
+ const lift=lifting?Math.sin(Math.PI*Math.min(1,(t-resetAt)/liftMs)):0;
+ const dip=phase==='bite'?16+Math.min(1,(t-onset)/105)*44:0;
+ const fx=450+50*lift,fy=y+dip-70*lift;
+ const tipX=694-26*lift,tipY=170-85*lift;
+ g.strokeStyle='#344640';g.lineWidth=5;g.beginPath();g.moveTo(865,347);g.quadraticCurveTo(780,230-32*lift,tipX,tipY);g.stroke();
+ g.strokeStyle=lifting?'#fff6d9':'#ddeae3';g.lineWidth=lifting?2.5:1.2;g.beginPath();g.moveTo(tipX,tipY);g.quadraticCurveTo(577,Math.max(tipY,fy)-25+20*(1-lift),fx,fy-49);g.stroke();
+ g.save();g.translate(fx,fy);g.rotate(.24*lift);
+ g.fillStyle='#243d3b';g.fillRect(-3,-56,6,23);g.fillStyle='#b73224';g.beginPath();g.ellipse(0,-22,11,24,0,0,7);g.fill();g.fillStyle='#fff9dc';g.fillRect(-10,-24,20,8);g.restore();
+ if(phase==='bite'||lifting){g.strokeStyle='#fff6d5';g.lineWidth=2.5;g.beginPath();g.ellipse(450,y,30+(lifting?lift:dip/60)*19,7,0,0,7);g.stroke()}
+ if(dip){g.fillStyle='#629593bb';g.fillRect(fx-14,y+2,28,Math.max(1,fy-y+1))}
+}
+function wait(t){phase='waiting';onset=null;delay=1000+Math.random()*2000;waitStart=t;due=t+delay}
+function record(kind,t){
+ rows.push({trial:rows.length+1,wait_start_ms:waitStart,planned_wait_ms:delay,onset_ms:onset,key_ms:kind==='timeout'?null:t,rt_ms:onset!==null&&kind!=='timeout'?t-onset:null,outcome:kind});
+ const row=rows[rows.length-1];
+ el('verdict').textContent='第 '+rows.length+' 輪 · '+labels[kind];
+ el('rt').textContent=row.rt_ms===null?(kind==='timeout'?'3 秒到期':'—'):Math.floor(row.rt_ms)+' ms';
+ el('n-'+kind).textContent=rows.filter(r=>r.outcome===kind).length;
+ resetAt=t;last=kind;wait(t);
+}
+function step(){
+ const t=performance.now();if(phase==='idle')return;
+ if(t>=until && phase!=='bite'){finish(false);return}
+ if(phase==='waiting' && t>=due){phase='bite';onset=t}
+ if(phase==='bite' && t-onset>=3000)record('timeout',t);
+ if(phase==='bite'){el('rt').textContent=Math.floor(t-onset)+' ms';el('verdict').textContent='第 '+(rows.length+1)+' 輪 · 咬鉤中'}
+ draw(t);el('clock').textContent='剩餘 '+Math.max(0,Math.ceil((until-t)/1000))+' 秒';frame=requestAnimationFrame(step);
+}
+document.addEventListener('keydown',e=>{
+ if(e.code!=='Space'||phase==='idle')return;e.preventDefault();if(e.repeat||held)return;held=true;
+ const t=performance.now();if(phase==='waiting'&&t<until)record('early',t);
+ else if(phase==='bite'){const rt=t-onset;record(rt>=3000?'timeout':rt<100?'anticipation':rt>=500?'slow':'catch',t)}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space')held=false});
+el('start').onclick=()=>{const t=performance.now();rows=[];held=false;until=t+Number(el('duration').value)*1000;wait(t);el('duration').disabled=true;el('journal').hidden=true;el('stop').hidden=false;el('start').hidden=true;el('hint').textContent='看到下沉，按空白鍵';step()};
+el('stop').onclick=()=>finish(true);
+el('start').addEventListener('click',()=>{last='';el('rt').textContent='—';el('verdict').textContent='等待第一次咬鉤';for(const kind in labels)el('n-'+kind).textContent='0'});
+window.addEventListener('blur',()=>{if(phase!=='idle')finish(true)});
+function finish(partial){
+ cancelAnimationFrame(frame);phase='idle';el('start').hidden=false;el('start').textContent='再釣一次';el('stop').hidden=true;el('duration').disabled=false;el('hint').textContent='';el('journal').hidden=false;el('clock').textContent=partial?'提早結束':el('duration').value==='20'?'試玩完成':'本場完成';draw(0);
+ const n=k=>rows.filter(r=>r.outcome===k).length, shown=rows.length-n('early'),falseN=n('early')+n('anticipation');
+ const speeds=rows.filter(r=>r.rt_ms>=100).map(r=>1000/r.rt_ms).sort((a,b)=>a-b);
+ const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+ const q=p=>{const x=(speeds.length-1)*p;return speeds[Math.floor(x)]+(speeds[Math.ceil(x)]-speeds[Math.floor(x)])*(x%1)};
+ const fmt=v=>v===null?'—':v.toFixed(3)+' s⁻¹', k=Math.max(1,Math.round(speeds.length/10));
+ el('counts').textContent='已結算 '+rows.length+' 輪 · 已呈現咬鉤 '+shown+' 次 · 一般回應 '+n('catch')+' 次 · 過早反應 '+falseN+' 次 · 逾時 '+n('timeout')+' 次'+(partial?'（僅列已結算試次）':'');
+ const data=[['平均反應速度',fmt(avg(speeds))],['排除疏失後的平均速度',fmt(avg(rows.filter(r=>r.outcome==='catch').map(r=>1000/r.rt_ms)))],['速度百分位距（P90 − P10）',fmt(speeds.length?q(.9)-q(.1):null)],['過早反應率（過早反應／已呈現咬鉤）',shown?(100*falseN/shown).toFixed(1)+'%':'—'],['注意力疏失',n('slow')+' 次慢反應 + '+n('timeout')+' 次逾時'],['最快 10% 平均速度',fmt(avg(speeds.slice(-k)))],['最慢 10% 平均速度',fmt(avg(speeds.slice(0,k)))]];
+ el('metrics').replaceChildren();for(const pair of data){const tr=el('metrics').insertRow();for(const v of pair)tr.insertCell().textContent=v}
+}
+el('download').onclick=()=>{const cols=['trial','wait_start_ms','planned_wait_ms','onset_ms','key_ms','rt_ms','outcome'];const csv=[cols.join(','),...rows.map(r=>cols.map(k=>r[k]??'').join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='float-watch-'+el('duration').value+'s-trials.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+draw(0);
+</script></html>
