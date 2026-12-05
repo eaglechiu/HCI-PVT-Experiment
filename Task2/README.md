@@ -47,6 +47,12 @@ Cognitive load guided two choices. First, the float stays in one location, which
 
 The fishing journal shows all seven vigilance measures after a session. It distinguishes slow catches from bites that received no response, and the downloadable trial record preserves this distinction for analysis. Players can try the controls in a short practice round before taking a full session. Whether the fishing setting improves engagement remains a question for participant testing.
 
+## 240 秒模式實測結果
+
+[下載 106 筆原始紀錄](data/float-watch-240s-trials.csv) · [查看五類核對與七項指標](analysis/float-watch-240s-results.md)
+
+本次共 103 次實際咬鉤，另有 3 次咬鉤前搶按。101 次正常回應、1 次咬鉤後過早、1 次慢反應、0 次逾時。102 筆符合速度計算條件的回應，其平均反應速度為 3.8096 s⁻¹。
+
 ## 示範影片
 
 [觀看《浮標守候》真人示範影片（Google Drive，MP4）](https://drive.google.com/file/d/1kQ-WSeHJtrKlGdUa0pIQnqTo89FLH794/view?usp=sharing)
