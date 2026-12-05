@@ -47,8 +47,6 @@ Cognitive load guided two choices. First, the float stays in one location, which
 
 The fishing journal shows all seven vigilance measures after a session. It distinguishes slow catches from bites that received no response, and the downloadable trial record preserves this distinction for analysis. Players can try the controls in a short practice round before taking a full session. Whether the fishing setting improves engagement remains a question for participant testing.
 
-## 30 秒示範影片 · 待補
+## 示範影片
 
-需以外部攝影機同時拍到另一位測試者操作空白鍵與螢幕。在同一場至少三分鐘的測驗中，擷取長短不同的等待、下沉、揚竿與最終七項結果，剪為 30 秒。影片上傳至 Google Drive（知道連結的人可檢視）或 YouTube（不公開列出），確認觀看權限後，把可點擊連結放進報告。
-
-影片網址：［待補：真人實測影片連結］。
+[觀看《浮標守候》真人示範影片（Google Drive，MP4）](https://drive.google.com/file/d/1kQ-WSeHJtrKlGdUa0pIQnqTo89FLH794/view?usp=sharing)
